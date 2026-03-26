@@ -1,0 +1,173 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.ewallet.grpc";
+option java_outer_classname = "EWalletProto";
+
+package ewallet;
+
+// Main E-Wallet Service
+service EWalletService {
+  rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
+  rpc GetBalance(BalanceRequest) returns (BalanceResponse);
+  rpc TransferFunds(TransferRequest) returns (TransferResponse);
+  rpc GetAccountInfo(AccountInfoRequest) returns (AccountInfoResponse);
+}
+
+// Transaction Coordinator for 2PC
+service TransactionCoordinator {
+  rpc PrepareTransfer(PrepareRequest) returns (PrepareResponse);
+  rpc CommitTransfer(CommitRequest) returns (CommitResponse);
+  rpc AbortTransfer(AbortRequest) returns (AbortResponse);
+}
+
+// Replication Service (Raft)
+service ReplicationService {
+  rpc AppendEntries(AppendEntriesRequest) returns (AppendEntriesResponse);
+  rpc RequestVote(VoteRequest) returns (VoteResponse);
+  rpc InstallSnapshot(SnapshotRequest) returns (SnapshotResponse);
+}
+
+// Account Message
+message Account {
+  string account_id = 1;
+  string customer_name = 2;
+  int64 balance = 3;
+  int32 partition_id = 4;
+  int64 version = 5;
+  int64 created_timestamp = 6;
+}
+
+// Create Account
+message CreateAccountRequest {
+  string customer_name = 1;
+  int64 initial_balance = 2;
+  int32 preferred_partition = 3;
+}
+
+message CreateAccountResponse {
+  bool success = 1;
+  string account_id = 2;
+  int32 partition_id = 3;
+  string message = 4;
+  int64 version = 5;
+}
+
+// Balance Inquiry
+message BalanceRequest {
+  string account_id = 1;
+}
+
+message BalanceResponse {
+  bool success = 1;
+  int64 balance = 2;
+  string account_id = 3;
+  string message = 4;
+  int64 version = 5;
+}
+
+// Transfer Funds
+message TransferRequest {
+  string from_account_id = 1;
+  string to_account_id = 2;
+  int64 amount = 3;
+  string transaction_id = 4;
+  int64 timestamp = 5;
+}
+
+message TransferResponse {
+  bool success = 1;
+  string transaction_id = 2;
+  string message = 3;
+  int64 duration_ms = 4;
+  int64 new_balance = 5;
+}
+
+// Account Info
+message AccountInfoRequest {
+  string account_id = 1;
+}
+
+message AccountInfoResponse {
+  bool success = 1;
+  Account account = 2;
+  string message = 3;
+}
+
+// Two-Phase Commit Messages
+message PrepareRequest {
+  string transaction_id = 1;
+  string account_id = 2;
+  int64 amount = 3;
+  bool is_debit = 4;
+  int64 timestamp = 5;
+}
+
+message PrepareResponse {
+  bool vote_commit = 1;
+  string reason = 2;
+}
+
+message CommitRequest {
+  string transaction_id = 1;
+}
+
+message CommitResponse {
+  bool success = 1;
+}
+
+message AbortRequest {
+  string transaction_id = 1;
+}
+
+message AbortResponse {
+  bool success = 1;
+}
+
+// Raft Consensus Messages
+message LogEntry {
+  int64 term = 1;
+  int64 index = 2;
+  bytes command = 3;
+  string command_type = 4;
+}
+
+message AppendEntriesRequest {
+  int64 term = 1;
+  string leader_id = 2;
+  int64 prev_log_index = 3;
+  int64 prev_log_term = 4;
+  repeated LogEntry entries = 5;
+  int64 leader_commit = 6;
+}
+
+message AppendEntriesResponse {
+  int64 term = 1;
+  bool success = 2;
+  int64 match_index = 3;
+}
+
+message VoteRequest {
+  int64 term = 1;
+  string candidate_id = 2;
+  int64 last_log_index = 3;
+  int64 last_log_term = 4;
+}
+
+message VoteResponse {
+  int64 term = 1;
+  bool vote_granted = 2;
+}
+
+message SnapshotRequest {
+  int64 term = 1;
+  string leader_id = 2;
+  int64 last_included_index = 3;
+  int64 last_included_term = 4;
+  bytes data = 5;
+}
+
+message SnapshotResponse {
+  int64 term = 1;
+  bool success = 2;
+}
